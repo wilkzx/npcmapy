@@ -1,0 +1,767 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minecraft Mannequin</title>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#dcdcdc; --panel:#fff; --line:#e6e6e6; --text:#111; --muted:#555;
+    --accent:#1a73e8; --code-bg:#2b3a4a; --code-fg:#cfe3ff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Arial,Helvetica,sans-serif;font-size:13px;color:var(--text);background:var(--bg)}
+  .wrap{display:flex;min-height:100vh}
+  .view{flex:1;position:sticky;top:0;height:100vh;min-width:0}
+  #view3d{position:absolute;inset:0;cursor:grab;touch-action:none}
+  #view3d:active{cursor:grabbing}
+  #view3d canvas{display:block;width:100%!important;height:100%!important}
+  .view .info{position:absolute;left:0;right:0;bottom:14px;color:var(--muted);font-size:12px;text-align:center;pointer-events:none}
+  .view .hint{position:absolute;left:12px;top:10px;color:var(--muted);font-size:11px;pointer-events:none}
+  .view .reset{position:absolute;right:12px;top:10px;font-size:11px;padding:4px 8px;border:1px solid #aaa;background:#f4f4f4;cursor:pointer;border-radius:3px}
+  .side{width:760px;max-width:100%;padding:8px;overflow-y:auto}
+  .card{background:var(--panel);box-shadow:0 1px 3px rgba(0,0,0,.25);margin-bottom:8px;padding:0 12px}
+  .card h1{font-family:'Oswald',Impact,sans-serif;text-align:center;font-size:26px;margin:0;padding:24px 0 6px;letter-spacing:.5px}
+  .card .sub{text-align:center;color:var(--muted);padding-bottom:14px}
+  .sec{border-top:1px dashed var(--line);padding:12px 12px}
+  .sec:first-of-type{border-top:none}
+  .sec h3{margin:0 0 8px;font-size:13px}
+  label{display:block;line-height:1.55}
+  label.inline{display:inline-block;margin-right:10px}
+  input[type=text],input[type=number],select{font-size:12px;padding:4px 6px;border:1px solid #bbb;border-radius:2px}
+  input[type=text]{width:200px}
+  .grid{display:grid;grid-template-columns:110px 1fr 50px;gap:6px 10px;align-items:center}
+  .grid span.r{text-align:right}
+  .grid input[type=range]{width:100%}
+  .presets{display:flex;flex-wrap:wrap;gap:6px}
+  .presets button{font-size:12px;padding:6px 10px;border:1px solid #bbb;background:#f6f6f6;cursor:pointer;border-radius:3px}
+  .presets button:hover{background:#e8f0fe;border-color:var(--accent)}
+  .presets button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .eq{display:grid;grid-template-columns:120px 1fr;gap:6px 10px;align-items:center}
+  .eq input{width:100%}
+  .out{background:var(--code-bg);color:var(--code-fg);font-family:Consolas,monospace;font-size:11.5px;padding:22px 10px 12px;position:relative;cursor:pointer;word-break:break-all;margin:6px 0}
+  .out::before{content:"kliknij, aby skopiować";position:absolute;right:10px;top:5px;font-style:italic;font-size:10px;color:#9fb6cf}
+  .out.copied::before{content:"skopiowano ✓";color:#8f8}
+  .note{color:var(--muted);font-size:12px;margin:4px 0}
+  .filebox{margin-top:10px;padding:10px;border:1px dashed #bbb;border-radius:4px;background:#fafafa}
+  .steps{padding-left:18px;margin:6px 0}
+  .btn{font-size:12px;padding:5px 10px;border:1px solid #bbb;background:#f6f6f6;cursor:pointer;border-radius:3px}
+  .btn.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .warn{color:#b05a00;font-size:12px}
+  @media (max-width:1000px){.wrap{flex-direction:column}.view{position:relative;height:60vh}.side{width:100%}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="view">
+    <div id="view3d"></div>
+    <div class="hint">Przeciągnij, aby obrócić · kółko myszy = zoom</div>
+    <button class="reset" id="camReset">Reset kamery</button>
+    <div class="info" id="viewInfo"></div>
+  </div>
+
+  <div class="side">
+    <div class="card">
+      <h1>MINECRAFT MANNEQUIN</h1>
+      <div class="sub">Generator komendy <b>/summon minecraft:mannequin</b> (Java 1.21.9 i nowsze)</div>
+
+      <div class="sec">
+        <h3>Gotowe ustawienia</h3>
+        <div class="presets" id="presets"></div>
+        <p class="note">Preset ustawia pozę, flagi i wyposażenie. Nick, nazwa i tagi zostają bez zmian.</p>
+      </div>
+
+      <div class="sec">
+        <h3>Skin</h3>
+        <label>Nick gracza (skin): <input type="text" id="nick" placeholder="np. Notch"></label>
+        <label>Bez nicku: 
+          <select id="defSkin">
+            <option value="">domyślny</option>
+            <option value="wide/steve">Steve</option>
+            <option value="slim/alex">Alex</option>
+            <option value="wide/zuri">Zuri</option>
+            <option value="slim/sunny">Sunny</option>
+            <option value="wide/noor">Noor</option>
+            <option value="slim/makena">Makena</option>
+            <option value="wide/kai">Kai</option>
+            <option value="slim/ari">Ari</option>
+            <option value="wide/efe">Efe</option>
+          </select>
+        </label>
+        <label><input type="checkbox" id="slimPrev">Chude ręce (model Alex)</label>
+        <p class="note">Gra sama pobiera aktualny skin gracza o tym nicku (musi to być prawdziwe konto Minecraft). Przy nicku „chude ręce” zmienia tylko podgląd. <span id="skinStatus"></span></p>
+
+        <div class="filebox">
+          <b>Albo skin z pliku na komputerze (PNG 64×64):</b><br>
+          <input type="file" id="skinFile" accept="image/png,.png" style="margin-top:4px">
+          <button type="button" id="skinClear" class="btn" style="display:none">Usuń plik</button>
+          <div id="fileStatus" class="note"></div>
+          <div id="fileOpts" style="display:none">
+            <p class="note" style="color:var(--text)">Plik ma pierwszeństwo przed nickiem. Gra nie może sama wczytać pliku z Twojego komputera, więc wybierz, jak ma go dostać:</p>
+            <select id="fileMode">
+              <option value="pack">Paczka zasobów (resource pack) – najprościej</option>
+              <option value="mineskin">MineSkin – bez paczki, widzą wszyscy na serwerze</option>
+            </select>
+            <div id="packOpts" style="margin-top:8px">
+              <label>Nazwa skina: <input type="text" id="skinName" value="moj_skin"></label>
+              <button type="button" id="dlPack" class="btn primary">Pobierz paczkę zasobów (.zip)</button>
+              <span id="packStatus" class="note"></span>
+              <ol class="note steps">
+                <li>Pobierz paczkę (.zip) – nie rozpakowuj jej.</li>
+                <li>W grze: <b>Opcje → Paczki zasobów → Otwórz folder paczek</b> i wrzuć tam plik .zip.</li>
+                <li>Włącz paczkę „manekin_…” (przenieś ją na prawą stronę) i kliknij Gotowe.</li>
+                <li>Wpisz komendę z dołu strony.</li>
+              </ol>
+              <p class="note">Skin widzą tylko osoby z tą paczką. Kilka skinów = kilka paczek o różnych nazwach, mogą być włączone naraz. Bez paczki manekin będzie miał skin „brak tekstury” (czarno-fioletowy).</p>
+            </div>
+            <div id="msOpts" style="display:none;margin-top:8px">
+              <ol class="note steps">
+                <li>Wejdź na <a href="https://mineskin.org" target="_blank" rel="noopener">mineskin.org</a> i wgraj tam ten sam plik PNG.</li>
+                <li>Skopiuj <b>Texture Value</b> i <b>Texture Signature</b> i wklej poniżej.</li>
+              </ol>
+              <label>Value: <input type="text" id="msValue" style="width:100%"></label>
+              <label>Signature: <input type="text" id="msSig" style="width:100%"></label>
+              <p class="note">Ta komenda jest bardzo długa – wklej ją do bloku poleceń.</p>
+            </div>
+          </div>
+        </div>
+        <div style="margin-top:6px"><b>Ukryj warstwy skina:</b><br>
+          <label class="inline"><input type="checkbox" class="layer" value="hat">czapka</label>
+          <label class="inline"><input type="checkbox" class="layer" value="jacket">kurtka</label>
+          <label class="inline"><input type="checkbox" class="layer" value="left_sleeve">lewy rękaw</label>
+          <label class="inline"><input type="checkbox" class="layer" value="right_sleeve">prawy rękaw</label>
+          <label class="inline"><input type="checkbox" class="layer" value="left_pants_leg">lewa nogawka</label>
+          <label class="inline"><input type="checkbox" class="layer" value="right_pants_leg">prawa nogawka</label>
+          <label class="inline"><input type="checkbox" class="layer" value="cape">peleryna</label>
+        </div>
+      </div>
+
+      <div class="sec">
+        <h3>Poza</h3>
+        <select id="pose">
+          <option value="standing">Stoi</option>
+          <option value="crouching">Kuca (shift)</option>
+          <option value="sitting">Siedzi (na niewidzialnym armor standzie)</option>
+          <option value="sleeping">Leży / śpi</option>
+          <option value="swimming">Pływa</option>
+          <option value="fall_flying">Lata na elytrze</option>
+        </select>
+        <label class="inline" style="margin-left:10px">Główna ręka:
+          <select id="mainHand"><option value="right">prawa</option><option value="left">lewa</option></select>
+        </label>
+        <p class="note">Manekin ma tylko te pozy co gracz – nie da się ruszać pojedynczo rękami i nogami jak w armor standzie. „Siedzi” działa przez posadzenie go na niewidzialnym armor standzie.</p>
+      </div>
+
+      <div class="sec">
+        <h3>Opcje</h3>
+        <label><input type="checkbox" id="Invulnerable">Nieśmiertelny (Invulnerable)</label>
+        <label><input type="checkbox" id="immovable">Nie da się go przesunąć (immovable)</label>
+        <label><input type="checkbox" id="NoGravity">Bez grawitacji (NoGravity)</label>
+        <label><input type="checkbox" id="Silent">Cichy (Silent)</label>
+        <label><input type="checkbox" id="Glowing">Świeci obrysem (Glowing)</label>
+        <label><input type="checkbox" id="Fire">Nie pali się (odporny na ogień)</label>
+      </div>
+
+      <div class="sec">
+        <div class="grid">
+          <span class="r">Obrót (yaw):</span><input type="range" id="yaw" min="-180" max="180" value="0"><span id="yawV">0°</span>
+          <span class="r">Głowa w górę/dół:</span><input type="range" id="pitch" min="-90" max="90" value="0"><span id="pitchV">0°</span>
+          <span class="r">Rozmiar (scale):</span><input type="range" id="scale" min="0.1" max="5" step="0.05" value="1"><span id="scaleV">1</span>
+        </div>
+        <p class="note">Yaw: 0 = patrzy na południe, 90 = zachód, 180 = północ, -90 = wschód.</p>
+        <label>Pozycja: X <input type="text" id="px" value="~" style="width:60px"> Y <input type="text" id="py" value="~" style="width:60px"> Z <input type="text" id="pz" value="~" style="width:60px"></label>
+      </div>
+
+      <div class="sec">
+        <label><input type="checkbox" id="eqOn">Wyposażenie</label>
+        <div class="eq" id="eqBox" style="display:none;margin-top:6px">
+          <span>Hełm:</span><input type="text" id="eq_head" list="items" placeholder="np. diamond_helmet">
+          <span>Napierśnik:</span><input type="text" id="eq_chest" list="items" placeholder="np. iron_chestplate">
+          <span>Spodnie:</span><input type="text" id="eq_legs" list="items" placeholder="np. iron_leggings">
+          <span>Buty:</span><input type="text" id="eq_feet" list="items" placeholder="np. iron_boots">
+          <span>Główna ręka:</span><input type="text" id="eq_mainhand" list="items" placeholder="np. diamond_sword">
+          <span>Druga ręka:</span><input type="text" id="eq_offhand" list="items" placeholder="np. shield">
+        </div>
+      </div>
+
+      <div class="sec">
+        <label><input type="text" id="cname" placeholder="Nazwa (nad głową)"> <label class="inline"><input type="checkbox" id="cnameVis" checked>Pokaż nazwę</label></label>
+        <label><input type="text" id="ncolor" list="colors" placeholder="Kolor nazwy (np. gold)" style="margin-top:4px"></label>
+        <label class="inline"><input type="checkbox" id="fBold">Pogrubienie</label>
+        <label class="inline"><input type="checkbox" id="fItalic">Kursywa</label>
+        <label class="inline"><input type="checkbox" id="fUnder">Podkreślenie</label>
+        <label class="inline"><input type="checkbox" id="fObf">Zaszyfrowane</label>
+        <label class="inline"><input type="checkbox" id="fStrike">Przekreślenie</label>
+        <div style="margin-top:10px">
+          <label>Podpis pod nazwą (domyślnie „NPC”): <input type="text" id="desc" placeholder="np. Sklepikarz"></label>
+          <label><input type="text" id="dcolor" list="colors" placeholder="Kolor podpisu" style="margin-top:4px"></label>
+          <label><input type="checkbox" id="hideDesc">Ukryj podpis całkiem</label>
+        </div>
+      </div>
+
+      <div class="sec">
+        <p class="note" style="color:var(--text)">Tagi scoreboard (kilka oddziel przecinkiem):</p>
+        <input type="text" id="tags" placeholder="np. szkola, npc">
+      </div>
+
+      <div class="sec">
+        <h3>Komenda</h3>
+        <div class="out" id="out"></div>
+        <div id="len" class="note"></div>
+        <h3 style="margin-top:12px">Przydatne</h3>
+        <div class="note">Usunięcie manekinów z pierwszym tagiem:</div>
+        <div class="out" id="outKill"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<datalist id="colors">
+  <option>black</option><option>dark_blue</option><option>dark_green</option><option>dark_aqua</option>
+  <option>dark_red</option><option>dark_purple</option><option>gold</option><option>gray</option>
+  <option>dark_gray</option><option>blue</option><option>green</option><option>aqua</option>
+  <option>red</option><option>light_purple</option><option>yellow</option><option>white</option>
+</datalist>
+<datalist id="items">
+  <option>leather_helmet</option><option>chainmail_helmet</option><option>iron_helmet</option><option>golden_helmet</option><option>diamond_helmet</option><option>netherite_helmet</option><option>turtle_helmet</option><option>carved_pumpkin</option>
+  <option>leather_chestplate</option><option>chainmail_chestplate</option><option>iron_chestplate</option><option>golden_chestplate</option><option>diamond_chestplate</option><option>netherite_chestplate</option><option>elytra</option>
+  <option>leather_leggings</option><option>chainmail_leggings</option><option>iron_leggings</option><option>golden_leggings</option><option>diamond_leggings</option><option>netherite_leggings</option>
+  <option>leather_boots</option><option>chainmail_boots</option><option>iron_boots</option><option>golden_boots</option><option>diamond_boots</option><option>netherite_boots</option>
+  <option>wooden_sword</option><option>stone_sword</option><option>iron_sword</option><option>golden_sword</option><option>diamond_sword</option><option>netherite_sword</option><option>mace</option><option>trident</option><option>bow</option><option>crossbow</option><option>shield</option>
+  <option>emerald</option><option>book</option><option>fishing_rod</option><option>torch</option><option>diamond_pickaxe</option><option>map</option>
+</datalist>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+
+const PRESETS = {
+  "Stoi": {pose:"standing"},
+  "Siedzi": {pose:"sitting", Invulnerable:1, immovable:1},
+  "Kuca": {pose:"crouching"},
+  "Śpi": {pose:"sleeping", Invulnerable:1, immovable:1},
+  "Pływa": {pose:"swimming", NoGravity:1},
+  "Lata": {pose:"fall_flying", NoGravity:1, eq:{chest:"elytra"}},
+  "Posąg": {pose:"standing", Invulnerable:1, immovable:1, NoGravity:1, Silent:1, Fire:1, hideDesc:1},
+  "Strażnik": {pose:"standing", Invulnerable:1, immovable:1, eq:{head:"iron_helmet",chest:"iron_chestplate",legs:"iron_leggings",feet:"iron_boots",mainhand:"iron_sword",offhand:"shield"}, desc:"Strażnik", dcolor:"gray"},
+  "Rycerz": {pose:"standing", Invulnerable:1, immovable:1, eq:{head:"diamond_helmet",chest:"diamond_chestplate",legs:"diamond_leggings",feet:"diamond_boots",mainhand:"diamond_sword"}, desc:"Rycerz", dcolor:"aqua"},
+  "Sklepikarz": {pose:"standing", Invulnerable:1, immovable:1, Silent:1, eq:{mainhand:"emerald"}, desc:"Sklepikarz", dcolor:"gold"},
+  "Nauczyciel": {pose:"standing", Invulnerable:1, immovable:1, Silent:1, eq:{mainhand:"book"}, desc:"Nauczyciel", dcolor:"yellow"},
+  "Wędkarz": {pose:"sitting", Invulnerable:1, immovable:1, eq:{mainhand:"fishing_rod"}, desc:"Wędkarz", dcolor:"aqua"},
+  "Olbrzym": {pose:"standing", Invulnerable:1, immovable:1, scale:3},
+  "Mini": {pose:"standing", Invulnerable:1, immovable:1, scale:0.5},
+};
+const FLAGS = ["Invulnerable","immovable","NoGravity","Silent","Glowing","Fire"];
+const SLOTS = ["head","chest","legs","feet","mainhand","offhand"];
+
+const pbox = $("presets");
+Object.keys(PRESETS).forEach(name=>{
+  const b=document.createElement("button"); b.textContent=name;
+  b.onclick=()=>applyPreset(name,b); pbox.appendChild(b);
+});
+
+function applyPreset(name,btn){
+  const p=PRESETS[name];
+  document.querySelectorAll(".presets button").forEach(x=>x.classList.remove("on"));
+  btn.classList.add("on");
+  $("pose").value=p.pose;
+  FLAGS.forEach(f=>$(f).checked=!!p[f]);
+  $("hideDesc").checked=!!p.hideDesc;
+  $("scale").value=p.scale||1;
+  SLOTS.forEach(s=>$("eq_"+s).value=(p.eq&&p.eq[s])||"");
+  $("eqOn").checked=!!p.eq; $("eqBox").style.display=p.eq?"grid":"none";
+  $("desc").value=p.desc||""; $("dcolor").value=p.dcolor||"";
+  update();
+}
+
+const q = s => JSON.stringify(s); // bezpieczny cudzysłów SNBT
+const ns = id => id.includes(":") ? id : "minecraft:"+id;
+
+function textComp(text,color,extra){
+  const parts=["text:"+q(text)];
+  if(color) parts.push("color:"+q(color.trim()));
+  if(extra) parts.push(...extra);
+  return "{"+parts.join(",")+"}";
+}
+
+function mannequinNbt(withId){
+  const t=[];
+  if(withId) t.push('id:"minecraft:mannequin"');
+  const nick=$("nick").value.trim();
+  const slimM=$("slimPrev").checked?',model:"slim"':"";
+  if(typeof fileSkin!=="undefined"&&fileSkin){
+    if($("fileMode").value==="mineskin"){
+      const v=$("msValue").value.trim(), sg=$("msSig").value.trim();
+      if(v) t.push("profile:{properties:[{name:\"textures\",value:"+q(v)+(sg?",signature:"+q(sg):"")+"}]}");
+    } else t.push("profile:{texture:"+q(fileTexId())+slimM+"}");
+  }
+  else if(nick) t.push("profile:{name:"+q(nick)+"}");
+  else if($("defSkin").value) t.push('profile:{texture:"minecraft:entity/player/'+$("defSkin").value+'"'+slimM+'}');
+
+  const pose=$("pose").value;
+  if(pose!=="standing" && pose!=="sitting") t.push("pose:"+q(pose));
+  if($("mainHand").value==="left") t.push('main_hand:"left"');
+
+  const layers=[...document.querySelectorAll(".layer:checked")].map(c=>q(c.value));
+  if(layers.length) t.push("hidden_layers:["+layers.join(",")+"]");
+
+  if($("Invulnerable").checked) t.push("Invulnerable:1b");
+  if($("immovable").checked) t.push("immovable:1b");
+  if($("NoGravity").checked) t.push("NoGravity:1b");
+  if($("Silent").checked) t.push("Silent:1b");
+  if($("Glowing").checked) t.push("Glowing:1b");
+
+  const yaw=+$("yaw").value, pitch=+$("pitch").value;
+  if(yaw||pitch) t.push("Rotation:["+yaw+"f,"+pitch+"f]");
+
+  const name=$("cname").value;
+  if(name){
+    const ex=[];
+    if($("fBold").checked) ex.push("bold:1b");
+    if($("fItalic").checked) ex.push("italic:1b");
+    if($("fUnder").checked) ex.push("underlined:1b");
+    if($("fObf").checked) ex.push("obfuscated:1b");
+    if($("fStrike").checked) ex.push("strikethrough:1b");
+    t.push("CustomName:"+textComp(name,$("ncolor").value,ex));
+    if($("cnameVis").checked) t.push("CustomNameVisible:1b");
+  }
+  if($("hideDesc").checked) t.push("hide_description:1b");
+  else if($("desc").value) t.push("description:"+textComp($("desc").value,$("dcolor").value));
+
+  if($("eqOn").checked){
+    const e=SLOTS.filter(s=>$("eq_"+s).value.trim()).map(s=>s+':{id:'+q(ns($("eq_"+s).value.trim()))+'}');
+    if(e.length) t.push("equipment:{"+e.join(",")+"}");
+  }
+
+  const attrs=[];
+  const sc=+$("scale").value;
+  if(sc!==1) attrs.push('{id:"minecraft:scale",base:'+sc+'}');
+  if(attrs.length) t.push("attributes:["+attrs.join(",")+"]");
+  if($("Fire").checked) t.push("active_effects:[{id:\"minecraft:fire_resistance\",duration:-1,show_particles:0b}]");
+
+  const tags=getTags();
+  if(tags.length) t.push("Tags:["+tags.map(q).join(",")+"]");
+  return "{"+t.join(",")+"}";
+}
+
+function getTags(){ return $("tags").value.split(",").map(s=>s.trim()).filter(Boolean); }
+
+function buildCommand(){
+  const pos=[$("px").value||"~",$("py").value||"~",$("pz").value||"~"].join(" ");
+  if($("pose").value==="sitting"){
+    const tags=getTags();
+    const seatTags=["mannequin_siedzenie",...tags].map(q).join(",");
+    const yaw=+$("yaw").value;
+    return "/summon minecraft:armor_stand "+pos+" {Invisible:1b,Marker:1b,NoGravity:1b,Invulnerable:1b,Small:1b"
+      +(yaw?",Rotation:["+yaw+"f,0f]":"")+",Tags:["+seatTags+"],Passengers:["+mannequinNbt(true)+"]}";
+  }
+  const nbt=mannequinNbt(false);
+  return "/summon minecraft:mannequin "+pos+(nbt==="{}"?"":" "+nbt);
+}
+
+/* ---------- podgląd 3D ---------- */
+const POSE_PL={standing:"stoi",crouching:"kuca",sitting:"siedzi",sleeping:"leży",swimming:"pływa",fall_flying:"lata na elytrze"};
+const MC_COLORS={black:"#000000",dark_blue:"#0000AA",dark_green:"#00AA00",dark_aqua:"#00AAAA",dark_red:"#AA0000",dark_purple:"#AA00AA",gold:"#FFAA00",gray:"#AAAAAA",dark_gray:"#555555",blue:"#5555FF",green:"#55FF55",aqua:"#55FFFF",red:"#FF5555",light_purple:"#FF55FF",yellow:"#FFFF55",white:"#FFFFFF"};
+const mcColor=(c,def)=>{c=(c||"").trim().toLowerCase(); if(MC_COLORS[c]) return MC_COLORS[c]; if(/^#[0-9a-f]{6}$/.test(c)) return c; return def;};
+
+const DEF_SKINS={
+  "":         {skin:"#c48a66",hair:"#3b2513",shirt:"#2fa3a8",pants:"#3b3e9e",shoe:"#4a4a4a",eye:"#4a3cc0"},
+  "wide/steve":{skin:"#c48a66",hair:"#3b2513",shirt:"#2fa3a8",pants:"#3b3e9e",shoe:"#4a4a4a",eye:"#4a3cc0"},
+  "slim/alex": {skin:"#f0c39b",hair:"#e07a2b",shirt:"#5aa34a",pants:"#6b4a2f",shoe:"#4a3a2a",eye:"#2e7d32"},
+  "wide/zuri": {skin:"#6b4430",hair:"#1d1410",shirt:"#d9a441",pants:"#3b4b6b",shoe:"#2a2a2a",eye:"#3a2212"},
+  "slim/sunny":{skin:"#e8b48c",hair:"#c9a35a",shirt:"#e05a7a",pants:"#3a5a8a",shoe:"#ffffff",eye:"#3a6ab0"},
+  "wide/noor": {skin:"#b47a56",hair:"#24180f",shirt:"#7a3fa0",pants:"#2a2a3a",shoe:"#222",eye:"#2a1a0a"},
+  "slim/makena":{skin:"#7a4a30",hair:"#111",shirt:"#e0e0e0",pants:"#a03a3a",shoe:"#333",eye:"#2a1a0a"},
+  "wide/kai":  {skin:"#d9a27a",hair:"#3a2a1a",shirt:"#3a7a5a",pants:"#5a4a3a",shoe:"#333",eye:"#2a1a0a"},
+  "slim/ari":  {skin:"#e9bf9c",hair:"#6a3a1a",shirt:"#e8a23a",pants:"#3a3a5a",shoe:"#444",eye:"#4a7a3a"},
+  "wide/efe":  {skin:"#8a5a3a",hair:"#1a1a1a",shirt:"#3a5ab0",pants:"#2a2a2a",shoe:"#ddd",eye:"#2a1a0a"},
+};
+
+function makeDefaultSkinCanvas(key){
+  const c=DEF_SKINS[key]||DEF_SKINS[""];
+  const cv=document.createElement("canvas"); cv.width=64; cv.height=64;
+  const x=cv.getContext("2d");
+  const r=(px,py,w,h,col)=>{x.fillStyle=col;x.fillRect(px,py,w,h);};
+  // głowa
+  r(0,0,32,16,c.skin); r(8,0,8,8,c.hair); r(0,8,32,2,c.hair); r(0,10,8,3,c.hair); r(16,10,8,3,c.hair); r(24,8,8,8,c.hair);
+  r(9,12,2,1,"#fff"); r(10,12,1,1,c.eye); r(13,12,2,1,"#fff"); r(13,12,1,1,c.eye); r(11,14,2,1,"#7a4a3a");
+  // tułów
+  r(16,16,24,16,c.shirt);
+  // ręce (prawa / lewa)
+  r(40,16,16,16,c.skin); r(40,16,16,9,c.shirt);
+  r(32,48,16,16,c.skin); r(32,48,16,9,c.shirt);
+  // nogi
+  r(0,16,16,16,c.pants); r(0,29,16,3,c.shoe);
+  r(16,48,16,16,c.pants); r(16,61,16,3,c.shoe);
+  return cv;
+}
+
+const view=$("view3d");
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+view.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(35,1,0.1,2000);
+scene.add(new THREE.AmbientLight(0xffffff,0.62));
+const sun=new THREE.DirectionalLight(0xffffff,0.55); sun.position.set(25,50,35); scene.add(sun);
+const back=new THREE.DirectionalLight(0xffffff,0.2); back.position.set(-25,20,-35); scene.add(back);
+
+// podłoże (trawa w kratkę)
+(function(){
+  const cv=document.createElement("canvas"); cv.width=cv.height=256; const g=cv.getContext("2d");
+  for(let i=0;i<16;i++)for(let j=0;j<16;j++){g.fillStyle=(i+j)%2?"#7cbd4b":"#74b244";g.fillRect(i*16,j*16,16,16);}
+  const t=new THREE.CanvasTexture(cv); t.magFilter=THREE.NearestFilter;
+  const m=new THREE.Mesh(new THREE.BoxGeometry(64,2,64),[
+    new THREE.MeshLambertMaterial({color:0x866043}),new THREE.MeshLambertMaterial({color:0x866043}),
+    new THREE.MeshLambertMaterial({map:t}),new THREE.MeshLambertMaterial({color:0x866043}),
+    new THREE.MeshLambertMaterial({color:0x866043}),new THREE.MeshLambertMaterial({color:0x866043})]);
+  m.position.y=-1; scene.add(m);
+})();
+
+// skin
+let skinTex=null, skinH=64;
+const baseMat=new THREE.MeshLambertMaterial({alphaTest:0.5});
+const overMat=new THREE.MeshLambertMaterial({transparent:true,alphaTest:0.1,side:THREE.DoubleSide});
+function setSkinTexture(tex,h){
+  if(skinTex&&skinTex!==tex) skinTex.dispose();
+  tex.magFilter=THREE.NearestFilter; tex.minFilter=THREE.NearestFilter; tex.generateMipmaps=false;
+  skinTex=tex; skinH=h||64;
+  baseMat.map=tex; overMat.map=tex; baseMat.needsUpdate=overMat.needsUpdate=true;
+  rebuild();
+}
+function useDefaultSkin(){
+  if(fileSkin){ setSkinTexture(new THREE.CanvasTexture(fileSkin.canvas),fileSkin.h); return; }
+  setSkinTexture(new THREE.CanvasTexture(makeDefaultSkinCanvas($("defSkin").value)),64);
+}
+
+/* ---------- skin z pliku ---------- */
+let fileSkin=null;
+const safeName=s=>(s||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/ł/g,"l").replace(/[^a-z0-9_]+/g,"_").replace(/^_+|_+$/g,"")||"moj_skin";
+function fileTexId(){ return "mannequin:skin/"+safeName($("skinName").value); }
+
+$("skinFile").addEventListener("change",e=>{
+  const f=e.target.files[0]; const st=$("fileStatus");
+  if(!f) return;
+  const img=new Image(); const url=URL.createObjectURL(f);
+  img.onload=()=>{
+    URL.revokeObjectURL(url);
+    if(img.width!==64||(img.height!==64&&img.height!==32)){
+      st.innerHTML='<span class="warn">Ten obrazek ma '+img.width+'×'+img.height+' px. Skin musi mieć 64×64 (albo stare 64×32).</span>';
+      e.target.value=""; return;
+    }
+    const cv=document.createElement("canvas"); cv.width=64; cv.height=img.height;
+    cv.getContext("2d").drawImage(img,0,0);
+    fileSkin={canvas:cv,h:img.height,file:f};
+    if(!$("skinName").dataset.touched) $("skinName").value=safeName(f.name.replace(/\.png$/i,""));
+    st.textContent="Wczytano: "+f.name;
+    $("fileOpts").style.display=""; $("skinClear").style.display="";
+    useDefaultSkin(); update();
+  };
+  img.onerror=()=>{ URL.revokeObjectURL(url); st.innerHTML='<span class="warn">Nie da się otworzyć tego pliku – wybierz obrazek PNG.</span>'; e.target.value=""; };
+  img.src=url;
+});
+$("skinClear").onclick=()=>{
+  fileSkin=null; $("skinFile").value=""; $("fileStatus").textContent="";
+  $("fileOpts").style.display="none"; $("skinClear").style.display="none";
+  lastNick=null; update();
+};
+$("skinName").addEventListener("input",()=>{$("skinName").dataset.touched="1";});
+function syncFileMode(){ const ms=$("fileMode").value==="mineskin"; $("packOpts").style.display=ms?"none":""; $("msOpts").style.display=ms?"":"none"; }
+$("fileMode").addEventListener("change",syncFileMode);
+
+function packIcon(){
+  const cv=document.createElement("canvas"); cv.width=cv.height=128; const x=cv.getContext("2d");
+  x.imageSmoothingEnabled=false;
+  x.drawImage(fileSkin.canvas,8,8,8,8,0,0,128,128);
+  x.drawImage(fileSkin.canvas,40,8,8,8,0,0,128,128);
+  return new Promise(r=>cv.toBlob(r,"image/png"));
+}
+const canvasBlob=cv=>new Promise(r=>cv.toBlob(r,"image/png"));
+
+$("dlPack").addEventListener("click",async()=>{
+  const st=$("packStatus");
+  if(!fileSkin){ st.textContent="Najpierw wybierz plik ze skinem."; return; }
+  if(typeof JSZip==="undefined"){ st.textContent="Nie udało się wczytać biblioteki ZIP. Odśwież stronę."; return; }
+  const name=safeName($("skinName").value);
+  const zip=new JSZip();
+  zip.file("pack.mcmeta",JSON.stringify({pack:{description:"Skin manekina: "+name,pack_format:69,min_format:69,max_format:999}},null,2));
+  zip.file("pack.png",await packIcon());
+  zip.file("assets/mannequin/textures/skin/"+name+".png",await canvasBlob(fileSkin.canvas));
+  const blob=await zip.generateAsync({type:"blob"});
+  const filename="manekin_"+name+".zip";
+  let dl=null;
+  try{ dl=window.claude&&window.claude.use?await window.claude.use("downloads"):null; }catch(_){ dl=null; }
+  if(dl){
+    try{ await dl.save({filename,data:blob}); st.textContent="Zapisano: "+filename; }
+    catch(err){ st.textContent=err&&err.code==="declined"?"Anulowano pobieranie.":"Nie udało się zapisać pliku ("+(err&&err.code||"błąd")+")."; }
+  } else {
+    const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=filename;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+    st.textContent="Pobrano: "+filename;
+  }
+});
+
+let skinReq=0, skinTimer=null;
+function loadSkin(){
+  const nick=$("nick").value.trim();
+  const st=$("skinStatus");
+  if(fileSkin){ st.textContent=""; useDefaultSkin(); return; }
+  if(!nick){ st.textContent=""; useDefaultSkin(); return; }
+  const id=++skinReq;
+  st.textContent="Wczytywanie skina…";
+  const urls=["https://mc-heads.net/skin/"+encodeURIComponent(nick),"https://minotar.net/skin/"+encodeURIComponent(nick)];
+  const loader=new THREE.TextureLoader(); loader.setCrossOrigin("anonymous");
+  const tryAt=i=>{
+    if(i>=urls.length){ if(id===skinReq){ st.textContent="(Nie udało się pobrać skina do podglądu – w grze i tak zadziała.)"; useDefaultSkin(); } return; }
+    loader.load(urls[i],tex=>{ if(id!==skinReq){tex.dispose();return;} st.textContent=""; setSkinTexture(tex,tex.image.height===32?32:64); },undefined,()=>tryAt(i+1));
+  };
+  tryAt(0);
+}
+
+// pudełko z mapowaniem UV jak w skinie Minecrafta
+function skinBox(w,h,d,u,v,inflate,mat){
+  const g=new THREE.BoxGeometry(w+inflate*2,h+inflate*2,d+inflate*2);
+  const uv=g.attributes.uv, S=64, T=skinH;
+  const faces=[[u+d+w,v+d,d,h],[u,v+d,d,h],[u+d,v,w,d],[u+d+w,v,w,d],[u+d,v+d,w,h],[u+2*d+w,v+d,w,h]];
+  faces.forEach((f,i)=>{
+    const [fx,fy,fw,fh]=f, u0=fx/S, u1=(fx+fw)/S, v0=1-fy/T, v1=1-(fy+fh)/T;
+    uv.setXY(i*4,u0,v0); uv.setXY(i*4+1,u1,v0); uv.setXY(i*4+2,u0,v1); uv.setXY(i*4+3,u1,v1);
+  });
+  return new THREE.Mesh(g,mat);
+}
+const colBox=(w,h,d,color,x=0,y=0,z=0,extra)=>{
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshLambertMaterial(Object.assign({color},extra||{})));
+  m.position.set(x,y,z); return m;
+};
+
+const ARMOR={leather:0x8b5a2b,chainmail:0x9aa0a6,iron:0xdcdcdc,golden:0xf2d13d,diamond:0x4fe0d6,netherite:0x4a4245,turtle:0x4aa04a};
+function armorColor(id){ if(!id) return null; for(const k in ARMOR) if(id.includes(k)) return ARMOR[k]; return 0x999999; }
+const TOOL={wooden:0x9c7a45,stone:0x8a8a8a,iron:0xe6e6e6,golden:0xf2d13d,diamond:0x4fe0d6,netherite:0x4a4245,copper:0xd07a4a};
+
+function makeItem(id){
+  const g=new THREE.Group(); if(!id) return g;
+  id=id.replace(/^minecraft:/,"");
+  const stick=0x7a5a32;
+  let mat=null; for(const k in TOOL) if(id.startsWith(k)) mat=TOOL[k];
+  if(id.endsWith("_sword")){
+    g.add(colBox(1,1,3,stick,0,0,0.5)); g.add(colBox(4,1.2,1,0x3a2a1a,0,0,2.5));
+    g.add(colBox(0.6,1.8,9,mat||0xdddddd,0,0,7.5));
+  } else if(/_(pickaxe|axe|shovel|hoe)$/.test(id)){
+    g.add(colBox(1,1,11,stick,0,0,4)); g.add(colBox(7,1.2,1.5,mat||0xdddddd,0,0,9.5));
+  } else if(id==="mace"){ g.add(colBox(1,1,8,0x6a6a6a,0,0,3)); g.add(colBox(3.5,3.5,3.5,0x9a9a9a,0,0,8.5)); }
+  else if(id==="trident"){ g.add(colBox(0.8,0.8,16,0x3aa59a,0,0,6)); g.add(colBox(4,0.8,0.8,0x3aa59a,0,0,13.5)); g.add(colBox(0.8,0.8,3,0x3aa59a,1.6,0,15)); g.add(colBox(0.8,0.8,3,0x3aa59a,-1.6,0,15)); }
+  else if(id==="bow"||id==="crossbow"){ g.add(colBox(1,12,1,0x7a5a32,0,0,3)); g.add(colBox(0.3,12,0.3,0xeeeeee,0,0,1.6)); }
+  else if(id==="shield"){ const s=colBox(1,11,7,0x7a5a32,0,-2,2); s.add(colBox(1.2,9,5,0xa0a0a0)); g.add(s); g.rotation.x=0.4; return g; }
+  else if(id==="fishing_rod"){ const r=colBox(0.7,0.7,15,stick,0,0,6); r.rotation.x=-0.5; g.add(r); }
+  else if(id==="torch"){ g.add(colBox(1,1,6,stick,0,0,2)); g.add(colBox(1.4,1.4,1.4,0xffd24a,0,0,5.5,{emissive:0x806010})); }
+  else if(id==="book"){ g.add(colBox(4,1.5,5,0x8a3a2a,0,0,2)); g.add(colBox(3.6,1.3,4.6,0xf4ecd8,0.25,0,2)); }
+  else if(id==="emerald"){ const e=colBox(3,3,3,0x2ecc71,0,0,2,{emissive:0x0a3a1a}); e.rotation.set(0.6,0.6,0); g.add(e); }
+  else if(id==="map"){ g.add(colBox(5,0.4,5,0xe8d9a8,0,0,2)); }
+  else { g.add(colBox(3,3,3,armorColor(id)||0xaa66cc,0,0,2)); }
+  return g;
+}
+
+function textSprite(text,color,opts){
+  opts=opts||{};
+  const cv=document.createElement("canvas"); const ctx=cv.getContext("2d");
+  const font=(opts.italic?"italic ":"")+(opts.bold?"bold ":"")+"40px Arial";
+  ctx.font=font; const w=Math.ceil(ctx.measureText(text).width)+28;
+  cv.width=w; cv.height=56; ctx.font=font;
+  ctx.fillStyle="rgba(0,0,0,0.3)"; ctx.fillRect(0,0,w,56);
+  let shown=text;
+  if(opts.obf) shown=text.replace(/\S/g,()=>String.fromCharCode(33+Math.floor(Math.random()*90)));
+  ctx.fillStyle=color; ctx.textBaseline="middle"; ctx.fillText(shown,14,30);
+  const tw=ctx.measureText(shown).width;
+  if(opts.under) ctx.fillRect(14,46,tw,3);
+  if(opts.strike) ctx.fillRect(14,28,tw,3);
+  const tex=new THREE.CanvasTexture(cv); tex.minFilter=THREE.LinearFilter;
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthTest:false,transparent:true}));
+  sp.renderOrder=10; sp.scale.set(w/56*1.7,1.7,1); return sp;
+}
+
+let modelGroup=null, labelGroup=null;
+function disposeTree(o){ o.traverse(n=>{ if(n.geometry) n.geometry.dispose(); if(n.material&&n.material!==baseMat&&n.material!==overMat){ if(n.material.map&&n.material.map!==skinTex) n.material.map.dispose(); n.material.dispose(); } }); }
+
+function rebuild(){
+  if(!skinTex) return;
+  if(modelGroup){ scene.remove(modelGroup); disposeTree(modelGroup); }
+  if(labelGroup){ scene.remove(labelGroup); disposeTree(labelGroup); }
+  const pose=$("pose").value, slim=$("slimPrev").checked, legacy=skinH===32;
+  const hidden=v=>document.querySelector('.layer[value="'+v+'"]').checked;
+  const eqOn=$("eqOn").checked, eq=s=>eqOn?$("eq_"+s).value.trim().replace(/^minecraft:/,""):"";
+  const aw=slim?3:4;
+  const sc=+$("scale").value, yaw=+$("yaw").value, pitch=+$("pitch").value;
+
+  const outer=new THREE.Group(); outer.rotation.y=-yaw*Math.PI/180; outer.scale.setScalar(sc);
+  const root=new THREE.Group(); outer.add(root);
+  const legs=new THREE.Group(); root.add(legs);
+  const upper=new THREE.Group(); upper.position.y=12; root.add(upper);
+
+  // głowa
+  const head=new THREE.Group(); head.position.y=12; upper.add(head);
+  const hm=skinBox(8,8,8,0,0,0,baseMat); hm.position.y=4; head.add(hm);
+  if(!hidden("hat")){ const o=skinBox(8,8,8,32,0,0.5,overMat); o.position.y=4; head.add(o); }
+  // tułów
+  const body=skinBox(8,12,4,16,16,0,baseMat); body.position.y=6; upper.add(body);
+  if(!legacy&&!hidden("jacket")){ const o=skinBox(8,12,4,16,32,0.25,overMat); o.position.y=6; upper.add(o); }
+  // ręce
+  const mkArm=(side)=>{
+    const g=new THREE.Group(); const sx=side==="right"?-1:1;
+    g.position.set(sx*(4+aw/2),10,0);
+    const uv=side==="right"||legacy?[40,16]:[32,48], ov=side==="right"?[40,32]:[48,48];
+    const m=skinBox(aw,12,4,uv[0],uv[1],0,baseMat); m.position.y=-4; g.add(m);
+    if(!legacy&&!hidden(side+"_sleeve")){ const o=skinBox(aw,12,4,ov[0],ov[1],0.25,overMat); o.position.y=-4; g.add(o); }
+    upper.add(g); return g;
+  };
+  const rArm=mkArm("right"), lArm=mkArm("left");
+  // nogi
+  const mkLeg=(side)=>{
+    const g=new THREE.Group(); const sx=side==="right"?-1:1;
+    g.position.set(sx*2,12,0);
+    const uv=side==="right"||legacy?[0,16]:[16,48], ov=side==="right"?[0,32]:[0,48];
+    const m=skinBox(4,12,4,uv[0],uv[1],0,baseMat); m.position.y=-6; g.add(m);
+    if(!legacy&&!hidden(side+"_pants_leg")){ const o=skinBox(4,12,4,ov[0],ov[1],0.25,overMat); o.position.y=-6; g.add(o); }
+    legs.add(g); return g;
+  };
+  const rLeg=mkLeg("right"), lLeg=mkLeg("left");
+
+  // zbroja
+  const H=eq("head"), C=eq("chest"), L=eq("legs"), F=eq("feet");
+  if(H){ if(H.includes("pumpkin")){ const p=colBox(8.4,8.4,8.4,0xe08a1e,0,4,0); p.add(colBox(5,2,0.4,0x3a2a00,0,-1,4.3)); head.add(p);} else head.add(colBox(10,5.5,10,armorColor(H),0,6.4,0)).add(colBox(10,3.5,2,armorColor(H),0,2.5,-4)); }
+  if(C){
+    if(C==="elytra"){
+      const wing=s=>{ const w=colBox(1,20,10,0x8e8bb6,s*3.5,-6,-5); w.rotation.set(0.25,0,s*0.25); return w; };
+      const eg=new THREE.Group(); eg.position.set(0,12,-2.5); eg.add(wing(-1)); eg.add(wing(1)); upper.add(eg);
+    } else {
+      const col=armorColor(C); upper.add(colBox(9.6,12.6,5.6,col,0,6,0));
+      [rArm,lArm].forEach(a=>a.add(colBox(aw+1.6,6,5.6,col,0,-1,0)));
+    }
+  }
+  if(L){ const col=armorColor(L); upper.add(colBox(9.2,3.5,5.2,col,0,1.5,0)); [rLeg,lLeg].forEach(l=>l.add(colBox(5.1,9,5.1,col,0,-4.5,0))); }
+  if(F){ const col=armorColor(F); [rLeg,lLeg].forEach(l=>l.add(colBox(5.4,4.5,5.4,col,0,-10,0))); }
+
+  // przedmioty w rękach
+  const leftMain=$("mainHand").value==="left";
+  const mainArm=leftMain?lArm:rArm, offArm=leftMain?rArm:lArm;
+  const holdIt=(arm,id)=>{ if(!id) return; const it=makeItem(id); const h=new THREE.Group(); h.position.set(0,-11,0.5); h.rotation.x=-0.35; h.add(it); arm.add(h); };
+  holdIt(mainArm,eq("mainhand")); holdIt(offArm,eq("offhand"));
+
+  // pozy
+  head.rotation.x=pitch*Math.PI/180;
+  rArm.rotation.z=-0.05; lArm.rotation.z=0.05;
+  const anyHeld=eq("mainhand")||eq("offhand");
+  if(eq("mainhand")) mainArm.rotation.x=-0.3;
+  if(eq("offhand")) offArm.rotation.x=-0.3;
+  if(pose==="crouching"){
+    upper.rotation.x=0.5; head.rotation.x+=-0.5; rArm.rotation.x-=0.1; lArm.rotation.x-=0.1;
+    root.position.y=-1.5; legs.position.z=-2.5;
+  } else if(pose==="sitting"){
+    rLeg.rotation.set(-Math.PI/2,0.15,0); lLeg.rotation.set(-Math.PI/2,-0.15,0);
+    rArm.rotation.x-=0.35; lArm.rotation.x-=0.35;
+    root.position.y=-6;
+  } else if(pose==="sleeping"){
+    root.rotation.x=-Math.PI/2; root.position.set(0,2,-15); head.rotation.x=0;
+  } else if(pose==="swimming"){
+    root.rotation.x=Math.PI/2; root.position.set(0,8,-15);
+    rArm.rotation.set(-Math.PI+0.1,0,-0.15); lArm.rotation.set(-Math.PI+0.1,0,0.15);
+    head.rotation.x=-1.1; lLeg.rotation.x=0.25; rLeg.rotation.x=-0.25;
+  } else if(pose==="fall_flying"){
+    root.rotation.x=Math.PI/2-0.25; root.position.set(0,12,-14);
+    rArm.rotation.set(0,0,-0.3); lArm.rotation.set(0,0,0.3);
+    head.rotation.x=-1.2;
+  }
+
+  // niewidzialne siedzenie (podgląd)
+  if(pose==="sitting"){
+    const seat=colBox(6,4,6,0xffffff,0,2,0,{transparent:true,opacity:0.18,depthWrite:false});
+    root.add(seat); seat.position.y=4;
+  }
+
+  // poświata
+  if($("Glowing").checked){
+    outer.traverse(n=>{ if(n.isMesh&&n.material&&n.material.emissive&&n.material!==baseMat&&n.material!==overMat) n.material.emissive.setHex(0x333333); });
+    const glow=new THREE.Group(); outer.updateMatrixWorld(true);
+    outer.traverse(n=>{ if(n.isMesh&&(n.material===baseMat)){ const gm=new THREE.Mesh(n.geometry.clone(),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.BackSide,transparent:true,opacity:0.85})); gm.scale.setScalar(1.12); n.add(gm);} });
+  }
+
+  scene.add(outer); modelGroup=outer;
+
+  // napisy
+  labelGroup=new THREE.Group();
+  outer.updateMatrixWorld(true);
+  const hp=new THREE.Vector3(0,8,0); hm.localToWorld(hp.set(0,4,0));
+  let y=hp.y+3*Math.max(sc,0.4)+1;
+  const name=$("cname").value;
+  if(!$("hideDesc").checked){
+    const d=textSprite($("desc").value||"NPC",mcColor($("dcolor").value,"#ffffff"));
+    d.position.set(hp.x,y,hp.z); labelGroup.add(d); y+=2.1;
+  }
+  if(name&&$("cnameVis").checked){
+    const n=textSprite(name,mcColor($("ncolor").value,"#ffffff"),{bold:$("fBold").checked,italic:$("fItalic").checked,under:$("fUnder").checked,strike:$("fStrike").checked,obf:$("fObf").checked});
+    n.position.set(hp.x,y,hp.z); labelGroup.add(n);
+  }
+  scene.add(labelGroup);
+  camTarget.y=Math.min(16*sc,60)+ (pose==="sleeping"||pose==="swimming"?-8*sc:0);
+  placeCamera();
+}
+
+// kamera (obracanie myszką)
+const camTarget=new THREE.Vector3(0,16,0);
+let theta=0.55, phi=1.3, dist=100;
+function placeCamera(){
+  const s=Math.max(+$("scale").value,0.5), d=dist*Math.min(s,4);
+  camera.position.set(camTarget.x+d*Math.sin(phi)*Math.sin(theta), camTarget.y+d*Math.cos(phi), camTarget.z+d*Math.sin(phi)*Math.cos(theta));
+  camera.lookAt(camTarget);
+}
+let drag=null;
+view.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY}; view.setPointerCapture(e.pointerId);});
+view.addEventListener("pointermove",e=>{ if(!drag) return; theta-=(e.clientX-drag.x)*0.01; phi=Math.min(Math.max(phi-(e.clientY-drag.y)*0.01,0.15),1.62); drag={x:e.clientX,y:e.clientY}; placeCamera(); });
+view.addEventListener("pointerup",()=>drag=null);
+view.addEventListener("pointercancel",()=>drag=null);
+view.addEventListener("wheel",e=>{e.preventDefault(); dist=Math.min(Math.max(dist*(1+e.deltaY*0.001),22),220); placeCamera();},{passive:false});
+$("camReset").onclick=()=>{theta=0.55;phi=1.3;dist=100;placeCamera();};
+
+function resize(){ const w=view.clientWidth,h=view.clientHeight; if(!w||!h) return; renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(view); resize();
+(function loop(){ requestAnimationFrame(loop); renderer.render(scene,camera); })();
+
+let lastNick=null, lastDef=null;
+function update(){
+  $("yawV").textContent=$("yaw").value+"°";
+  $("pitchV").textContent=$("pitch").value+"°";
+  $("scaleV").textContent=$("scale").value;
+
+  const nick=$("nick").value.trim(), def=$("defSkin").value;
+  if(def!==lastDef){ lastDef=def; if(def) $("slimPrev").checked=def.startsWith("slim/"); if(!nick){ lastNick=nick; useDefaultSkin(); } }
+  if(nick!==lastNick){ lastNick=nick; clearTimeout(skinTimer); skinTimer=setTimeout(loadSkin,500); }
+  rebuild();
+  $("viewInfo").textContent=($("cname").value||"Manekin")+" — "+POSE_PL[$("pose").value]+(fileSkin?" · skin z pliku":(nick?" · skin: "+nick:""));
+
+  const cmd=buildCommand();
+  $("out").textContent=cmd;
+  $("len").innerHTML=cmd.length+" znaków"+(cmd.length>256?' — <span class="warn">za długa na czat (max 256), wklej do bloku poleceń</span>':"");
+  const t=getTags()[0];
+  $("outKill").textContent=t?`/kill @e[type=minecraft:mannequin,tag=${t}]`+($("pose").value==="sitting"?`\n/kill @e[type=minecraft:armor_stand,tag=${t}]`:""):"/kill @e[type=minecraft:mannequin,distance=..5]";
+}
+
+function copy(el){
+  const txt=el.textContent;
+  (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).catch(()=>{
+    const ta=document.createElement("textarea"); ta.value=txt; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
+  });
+  el.classList.add("copied"); setTimeout(()=>el.classList.remove("copied"),1200);
+}
+$("out").onclick=()=>copy($("out"));
+$("outKill").onclick=()=>copy($("outKill"));
+$("eqOn").onchange=()=>{$("eqBox").style.display=$("eqOn").checked?"grid":"none";update();};
+document.querySelectorAll("input,select").forEach(el=>{el.addEventListener("input",update);el.addEventListener("change",update);});
+$("tags").value="szkola";
+update();
+</script>
+</body>
+</html>
+
+</body></html>
